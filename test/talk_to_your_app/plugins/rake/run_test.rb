@@ -71,6 +71,26 @@ class TalkToYourApp::Plugins::Rake::RunTest < TalkToYourApp::TestCase
     assert_equal ["echo", ["Ada"]], seen
   end
 
+  def test_args_that_rake_would_reparse_are_refused_without_running
+    enable(["echo"])
+    Run.stub(:run_task, ->(*) { flunk "an unsafe argument must never execute" }) do
+      ["x\nother_task[y]", "x\nFOO=bar", "a,b", "a\\b"].each do |bad|
+        response = Run.new.call({ task: "echo", args: ["1", bad] }, nil)
+        assert response.error?, "#{bad.inspect} must be refused"
+        assert_includes response.content.first[:text], bad.inspect
+      end
+    end
+  end
+
+  def test_ordinary_args_are_still_forwarded
+    enable(["echo"])
+    seen = nil
+    Run.stub(:run_task, ->(_task, args) { seen = args; Run::Result.new(stdout: "", stderr: "", exit_code: 0) }) do
+      call({ task: "echo", args: ["Ada Lovelace", "key=value"] })
+    end
+    assert_equal ["Ada Lovelace", "key=value"], seen
+  end
+
   def test_timeout_defaults_to_20_seconds
     enable(["stats"])
     assert_equal 20, Rake.timeout

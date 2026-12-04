@@ -6,6 +6,13 @@ breaking changes.
 
 ## [Unreleased]
 
+### Security
+- **`rake.run` refuses arguments rake would re-parse.** Arguments were joined
+  into one `task[a,b]` string that rake parses itself, so a crafted argument
+  could run a task outside the `allowed:` list or set an ENV variable.
+  Arguments containing a control character, comma or backslash now return a
+  tool error without running anything.
+
 ### Added
 - **New `health` plugin.** Exposes operator-registered health checks as MCP tools:
   `health.list` (names of registered checks) and `health.run` (execute one, get

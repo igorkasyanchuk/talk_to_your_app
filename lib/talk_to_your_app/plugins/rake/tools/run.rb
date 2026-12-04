@@ -21,6 +21,7 @@ module TalkToYourApp
           # still finishes normally. Grace window before escalating TERM to KILL.
           MAX_OUTPUT_BYTES = 1_000_000
           KILL_GRACE_SECONDS = 3
+          UNSAFE_ARG = /[\x00-\x1f\x7f,\\]/
 
           name        "rake.run"
           description "Run an allow-listed rake task and return its status and output."
@@ -33,7 +34,12 @@ module TalkToYourApp
               return error("Rake task #{task.inspect} is not allowed. Allowed tasks: #{TalkToYourApp::Plugins::Rake.allowed_tasks.inspect}.")
             end
 
-            result = self.class.run_task(task, Array(args[:args]).map(&:to_s))
+            rake_args = Array(args[:args]).map(&:to_s)
+            if (bad = rake_args.find { |a| a.match?(UNSAFE_ARG) })
+              return error("Rake argument #{bad.inspect} contains a control character, comma or backslash.")
+            end
+
+            result = self.class.run_task(task, rake_args)
             json(
               task: task,
               status: result.exit_code.zero? ? "success" : "error",
