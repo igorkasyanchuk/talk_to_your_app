@@ -141,4 +141,47 @@ class TalkToYourApp::AuditLoggerTest < TalkToYourApp::TestCase
     OkTool.dispatch({ sql: "SELECT 2" }, plugin_name: :db)
     assert_equal 2, info_lines.size
   end
+
+  # Collects what reaches Rails.error while the block runs.
+  def error_reports
+    reports = []
+    subscriber = Object.new
+    subscriber.define_singleton_method(:report) { |error, **opts| reports << opts.merge(error: error) }
+    Rails.error.subscribe(subscriber)
+    yield
+    reports
+  ensure
+    Rails.error.unsubscribe(subscriber)
+  end
+
+  def test_tool_exception_is_reported_to_the_rails_error_reporter
+    reports = error_reports do
+      assert_raises(ActiveRecord::StatementInvalid) { BoomTool.dispatch({ sql: "SELECT secret" }, plugin_name: :db) }
+    end
+    assert_equal 1, reports.size
+    report = reports.first
+    assert_kind_of ActiveRecord::StatementInvalid, report[:error]
+    assert_equal :error, report[:severity]
+    assert_equal "talk_to_your_app", report[:source]
+    assert_equal({ tool: "db.boom", plugin: :db }, report[:context].slice(:tool, :plugin))
+    refute_match(/SELECT secret/, report[:context].inspect, "tool arguments must not reach the error tracker")
+  end
+
+  def test_no_report_when_the_host_configured_an_mcp_exception_reporter
+    MCP.configuration.exception_reporter = ->(_e, _ctx) {}
+    reports = error_reports do
+      assert_raises(ActiveRecord::StatementInvalid) { BoomTool.dispatch({}, plugin_name: :db) }
+    end
+    assert_empty reports, "the host's MCP reporter already sees this exception via the SDK"
+  ensure
+    MCP.configuration.exception_reporter = nil
+  end
+
+  def test_tool_error_response_is_not_reported
+    klass = Class.new(TalkToYourApp::Tool) do
+      name "db.soft_error"
+      def call(_args, _ctx) = error("bad input")
+    end
+    assert_empty(error_reports { klass.dispatch({}, plugin_name: :db) })
+  end
 end

@@ -36,4 +36,16 @@ class FlipperPluginIntegrationTest < TalkToYourApp::TestCase
     read = body_of(@driver.call_tool_result("flipper.read_flag", { name: "beta", actor_class: "User", actor_id: "42" }))
     assert_equal true, read["enabled"]
   end
+
+  def test_tools_list_tells_reads_from_writes_and_returns_structured_content
+    tools = JSON.parse(@driver.list_tools.body).dig("result", "tools").to_h { |t| [t["name"], t] }
+    assert_equal true, tools["flipper.read_flag"].dig("annotations", "readOnlyHint")
+    assert_equal false, tools["flipper.enable_flag"].dig("annotations", "readOnlyHint")
+    assert_equal false, tools["flipper.enable_flag"].dig("annotations", "destructiveHint")
+    assert_equal true, tools["flipper.disable_flag"].dig("annotations", "destructiveHint")
+    assert tools["flipper.read_flag"]["outputSchema"], "read_flag declares an output schema"
+
+    result = @driver.call_tool_result("flipper.read_flag", { name: "new_ui" })
+    assert_equal "new_ui", result.dig("result", "structuredContent", "name")
+  end
 end

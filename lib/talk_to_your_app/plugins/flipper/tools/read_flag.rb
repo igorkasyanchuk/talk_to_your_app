@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../../../tool"
+require_relative "../schemas"
 
 module TalkToYourApp
   module Plugins
@@ -15,6 +16,16 @@ module TalkToYourApp
           argument    :name, :string, required: true, description: "Flag name."
           argument    :actor_class, :string, description: "Actor class name, e.g. \"User\"."
           argument    :actor_id, :string, description: "Actor id, e.g. \"42\"."
+          annotations read_only_hint: true, destructive_hint: false, idempotent_hint: true, open_world_hint: false
+          output_schema({
+            properties: {
+              name: { type: "string" },
+              enabled: { type: "boolean" },
+              actor: { type: %w[string null] },
+              gates: Flipper::GATES_SCHEMA,
+            },
+            required: %w[name enabled actor gates],
+          })
 
           def call(args, ctx)
             if (message = Flipper.invalid_gate_selector_message(args))

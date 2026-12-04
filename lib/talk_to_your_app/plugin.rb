@@ -58,6 +58,12 @@ module TalkToYourApp
         nil
       end
 
+      # Like describe_tool, for MCP annotations (the DB plugin marks db.query
+      # destructive on a writable connection). Return nil to use the tool's own.
+      def annotate_tool(_tool_class)
+        nil
+      end
+
       # Resolves the ConnectionSpec the operator wired into this plugin, or nil
       # when validation should defer. Returns nil when connection is false/nil
       # (the operator opted out) or names an unregistered connection — the latter

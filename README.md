@@ -256,6 +256,7 @@ This is a deliberate, two-step opt-in (declare a `role: :writing` connection **a
 - **`config.authorize` cannot distinguish reads from writes.** The tool is always `"db.query"`, so an authorizer like `tool.start_with?("db.")` permits `SELECT` and `DELETE` identically. The real access control is the **database user's privileges** — grant only what the writes you intend require.
 - **Full SQL, including literal values, is written to the audit log.** Write statements with sensitive literals (`UPDATE users SET token = '…'`) appear in every audit destination. Scope or filter your log sinks accordingly.
 - The gem still does **not** parse SQL. Nothing inspects or restricts the statement beyond the connection's role.
+- `db.query`'s MCP annotations switch from read-only to destructive, so clients that ask before destructive tools will ask before every query.
 
 Prefer a read-only connection unless you specifically need writes.
 
@@ -379,6 +380,13 @@ class MakeAdmin < TalkToYourApp::Tool
     json(id: user.id, admin: user.admin)
   end
 end
+```
+
+Optionally tell clients how the tool behaves and what it returns. `annotations` takes the MCP hints in snake_case; hints you leave out take the spec defaults (destructive, open-world). `output_schema` is the JSON Schema of the Hash you pass to `json(...)`, which is also sent as `structuredContent`:
+
+```ruby
+annotations   read_only_hint: false, destructive_hint: false, idempotent_hint: true, open_world_hint: false
+output_schema properties: { id: { type: "integer" }, admin: { type: "boolean" } }, required: %w[id admin]
 ```
 
 Namespaced generator paths are reflected in the tool name. For example,

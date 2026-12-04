@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../../../tool"
+require_relative "../schemas"
 
 module TalkToYourApp
   module Plugins
@@ -13,6 +14,27 @@ module TalkToYourApp
         class EnabledFlags < TalkToYourApp::Tool
           name        "flipper.enabled_flags"
           description "List currently-enabled feature flags with their gates and last-change timestamps."
+          annotations read_only_hint: true, destructive_hint: false, idempotent_hint: true, open_world_hint: false
+          output_schema({
+            properties: {
+              enabled_flags: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    name: { type: "string" },
+                    enabled: { type: "boolean" },
+                    gates: Flipper::GATES_SCHEMA,
+                    created_at: { type: %w[string null] },
+                    updated_at: { type: %w[string null] },
+                  },
+                  required: %w[name enabled gates],
+                },
+              },
+              note: { type: "string" },
+            },
+            required: %w[enabled_flags],
+          })
 
           def call(_args, ctx)
             flags = ctx.connection do

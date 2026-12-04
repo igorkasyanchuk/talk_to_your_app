@@ -26,6 +26,17 @@ module TalkToYourApp
           description "Run an allow-listed rake task and return its status and output."
           argument    :task, :string, required: true, description: "Rake task name (must be allow-listed), e.g. \"stats\"."
           argument    :args, :array, description: "Positional task arguments, e.g. [\"42\"] for task[42]."
+          annotations read_only_hint: false, destructive_hint: true, idempotent_hint: false, open_world_hint: true
+          output_schema({
+            properties: {
+              task: { type: "string" },
+              status: { type: "string", enum: %w[success error] },
+              exit_code: { type: "integer" },
+              output: { type: "string" },
+              error: { type: %w[string null] },
+            },
+            required: %w[task status exit_code output error],
+          })
 
           def call(args, _ctx)
             task = args[:task].to_s

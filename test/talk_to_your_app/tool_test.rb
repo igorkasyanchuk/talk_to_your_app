@@ -239,6 +239,79 @@ class TalkToYourApp::ToolTest < TalkToYourApp::TestCase
     end
   end
 
+  # --- annotations / output schema / structured content ----------------------
+
+  class AnnotatedTool < TalkToYourApp::Tool
+    name "annotated.tool"
+    annotations read_only_hint: true, destructive_hint: false, idempotent_hint: true, open_world_hint: false
+    output_schema properties: { ok: { type: "boolean" } }, required: ["ok"]
+    def call(_args, _ctx) = json(ok: true)
+  end
+
+  def test_annotations_are_emitted_in_camel_case
+    annotations = AnnotatedTool.to_mcp_tool.to_h[:annotations]
+    assert_equal({ destructiveHint: false, idempotentHint: true, openWorldHint: false, readOnlyHint: true }, annotations)
+  end
+
+  def test_unknown_annotation_key_raises_at_declaration
+    assert_raises(ArgumentError) do
+      Class.new(TalkToYourApp::Tool) { annotations readOnlyHint: true }
+    end
+  end
+
+  def test_tool_without_annotations_emits_none
+    assert_nil FooTool.to_mcp_tool.to_h[:annotations]
+    assert_nil FooTool.to_mcp_tool.to_h[:outputSchema]
+  end
+
+  def test_annotations_override_wins
+    tool = AnnotatedTool.to_mcp_tool(annotations: { read_only_hint: false, destructive_hint: true })
+    assert_equal false, tool.to_h[:annotations][:readOnlyHint]
+    assert_equal true, tool.to_h[:annotations][:destructiveHint]
+  end
+
+  def test_inherited_copies_annotations_and_output_schema
+    sub = Class.new(AnnotatedTool) { name "annotated.sub" }
+    assert_equal AnnotatedTool.annotations, sub.annotations
+    assert_equal AnnotatedTool.output_schema, sub.output_schema
+  end
+
+  def test_output_schema_is_emitted
+    assert_equal ["ok"], AnnotatedTool.to_mcp_tool.to_h[:outputSchema][:required]
+  end
+
+  def test_json_helper_sets_structured_content_for_hashes
+    response = AnnotatedTool.invoke({})
+    assert_equal({ ok: true }, response.structured_content)
+    assert_equal JSON.pretty_generate(ok: true), response.content.first[:text]
+  end
+
+  def test_json_helper_leaves_arrays_unstructured
+    klass = Class.new(TalkToYourApp::Tool) do
+      name "array.tool"
+      def call(_args, _ctx) = json([1, 2])
+    end
+    assert_nil klass.invoke({}).structured_content
+  end
+
+  def test_bare_hash_return_sets_structured_content
+    klass = Class.new(TalkToYourApp::Tool) do
+      name "hash.tool"
+      def call(_args, _ctx) = { a: 1 }
+    end
+    assert_equal({ a: 1 }, klass.invoke({}).structured_content)
+  end
+
+  def test_error_helper_has_no_structured_content
+    klass = Class.new(TalkToYourApp::Tool) do
+      name "error.tool"
+      def call(_args, _ctx) = error("nope")
+    end
+    response = klass.invoke({})
+    assert response.error?
+    assert_nil response.structured_content
+  end
+
   def test_string_return_is_wrapped_as_text_content
     klass = Class.new(TalkToYourApp::Tool) do
       name "str.tool"

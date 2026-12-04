@@ -23,5 +23,15 @@ module TalkToYourApp
       super
       TalkToYourApp.reset_configuration!
     end
+
+    # Asserts a non-error tool response carries structuredContent that conforms
+    # to the tool's declared output schema, as it would on the wire (JSON
+    # round-tripped, so symbols and Times become strings).
+    def assert_conforms_to_output_schema(tool_class, response)
+      refute response.error?, "expected a successful response, got: #{response.content.inspect}"
+      refute_nil response.structured_content, "#{tool_class.tool_name} returned no structuredContent"
+      wire = JSON.parse(JSON.generate(response.structured_content))
+      tool_class.to_mcp_tool.output_schema.validate_result(wire)
+    end
   end
 end

@@ -60,4 +60,18 @@ class DbWriteOptinIntegrationTest < TalkToYourApp::TestCase
       { sql: "INSERT INTO widgets (name, quantity) VALUES ('#{MARKER}', 1)" })
     assert error?(result), "a write on a :reading connection must be rejected"
   end
+
+  def db_query_annotations(driver)
+    tools = JSON.parse(driver.list_tools.body).dig("result", "tools")
+    tools.find { |t| t["name"] == "db.query" }["annotations"]
+  end
+
+  def test_db_query_is_annotated_destructive_only_on_a_writing_connection
+    writing = db_query_annotations(driver_for(:writing))
+    assert_equal false, writing["readOnlyHint"]
+    assert_equal true, writing["destructiveHint"]
+
+    reading = db_query_annotations(driver_for(:reading))
+    assert_equal true, reading["readOnlyHint"]
+  end
 end

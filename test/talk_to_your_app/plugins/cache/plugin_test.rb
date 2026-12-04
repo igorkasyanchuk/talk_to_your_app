@@ -19,4 +19,9 @@ class TalkToYourApp::Plugins::CacheTest < TalkToYourApp::TestCase
     assert_equal true, payload["cleared"]
     assert_equal Rails.cache.class.name, payload["store"]
   end
+
+  def test_clear_conforms_to_the_output_schema
+    tool = TalkToYourApp::Plugins::Cache::ClearTool
+    assert_conforms_to_output_schema(tool, tool.dispatch({}, plugin_name: :cache))
+  end
 end

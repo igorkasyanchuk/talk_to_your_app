@@ -56,15 +56,27 @@ module TalkToYourApp
         # tool so an MCP client can tell a write-capable deployment apart from a
         # read-only one. Returns nil (use the tool's own description) otherwise.
         def self.describe_tool(tool_class)
-          return unless tool_class == Tools::Query
-
-          conn = TalkToYourApp.configuration.enabled_plugins.dig(:db, :connection)
-          return unless conn && TalkToYourApp::ConnectionRegistry.registered?(conn)
-          return if TalkToYourApp::ConnectionRegistry.fetch(conn).reading?
+          return unless tool_class == Tools::Query && writable_query_connection?
 
           "Run a SQL query and return the rows. This connection is WRITABLE — " \
             "UPDATE/INSERT/DELETE/DDL statements will execute."
         end
+
+        # On a writable connection db.query can change or destroy data, so its
+        # read-only annotations are replaced.
+        def self.annotate_tool(tool_class)
+          return unless tool_class == Tools::Query && writable_query_connection?
+
+          { read_only_hint: false, destructive_hint: true, idempotent_hint: false, open_world_hint: false }
+        end
+
+        def self.writable_query_connection?
+          conn = TalkToYourApp.configuration.enabled_plugins.dig(:db, :connection)
+          return false unless conn && TalkToYourApp::ConnectionRegistry.registered?(conn)
+
+          !TalkToYourApp::ConnectionRegistry.fetch(conn).reading?
+        end
+        private_class_method :writable_query_connection?
 
         def self.warn_writable(conn)
           message = "talk_to_your_app: the DB plugin is wired to connection #{conn.inspect} with " \

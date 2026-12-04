@@ -7,6 +7,21 @@ breaking changes.
 ## [Unreleased]
 
 ### Added
+- **MCP tool annotations** ([#7](https://github.com/igorkasyanchuk/talk_to_your_app/issues/7)).
+  `TalkToYourApp::Tool` has an `annotations` DSL (`read_only_hint:`,
+  `destructive_hint:`, `idempotent_hint:`, `open_world_hint:`), and every
+  bundled tool declares its hints, so clients can tell `flipper.read_flag` from
+  `flipper.enable_flag`. `db.query` is annotated destructive when the DB plugin
+  is wired to a `:writing` connection (new `Plugin.annotate_tool` hook).
+- **Output schemas and structured content.** An `output_schema` DSL, declared on
+  every bundled tool. `json(hash)` (and a Hash returned from `#call`) now also
+  sends the Hash as `structuredContent`, next to the existing text block.
+  `db.query` returns its rows as `structuredContent` in every `format`; the
+  format only changes the text block.
+- **Tool exceptions reach the Rails error reporter.** A tool that raises is
+  reported via `Rails.error` (and from there AppSignal, Sentry, …) with the tool
+  and plugin name, without the arguments. Skipped when the host set
+  `MCP.configuration.exception_reporter`, which already receives it.
 - **New `health` plugin.** Exposes operator-registered health checks as MCP tools:
   `health.list` (names of registered checks) and `health.run` (execute one, get
   `{ name, passed, value }`). Register checks in the initializer with
@@ -17,6 +32,11 @@ breaking changes.
   or alerting in v1 — see `docs/brainstorms/talk-to-your-app-gem-v1-requirements.md`
   (R20-R22), which specified this plugin as part of the original v1 scope but
   was not yet implemented.
+
+### Changed
+- **`*.recent_jobs` and `*.failed_jobs` return `{ "jobs": [...] }`** instead of
+  a bare array, so the result can be `structuredContent` (an object in MCP
+  2025-11-25). Read the list from the `jobs` key.
 
 ## [0.2.0] - 2026-09-02
 

@@ -196,4 +196,16 @@ class TalkToYourApp::Plugins::FlipperTest < TalkToYourApp::TestCase
     result = call(Flipper::Tools::EnabledFlags, {})
     assert_equal [], result["enabled_flags"]
   end
+
+  def test_tool_results_conform_to_their_output_schemas
+    t = Flipper::Tools
+    assert_conforms_to_output_schema(t::EnableFlag, tool_response(t::EnableFlag, { name: "schema_probe" }))
+    assert_conforms_to_output_schema(t::EnableFlag, tool_response(t::EnableFlag, { name: "schema_probe", percentage: 25 }))
+    assert_conforms_to_output_schema(t::EnableFlag, tool_response(t::EnableFlag, { name: "schema_probe", actor_class: "User", actor_id: "1" }))
+    assert_conforms_to_output_schema(t::ReadFlag, tool_response(t::ReadFlag, { name: "schema_probe" }))
+    assert_conforms_to_output_schema(t::ReadFlag, tool_response(t::ReadFlag, { name: "schema_probe", actor_class: "User", actor_id: "1" }))
+    assert_conforms_to_output_schema(t::ListFlags, tool_response(t::ListFlags, {}))
+    assert_conforms_to_output_schema(t::EnabledFlags, tool_response(t::EnabledFlags, {}))
+    assert_conforms_to_output_schema(t::DisableFlag, tool_response(t::DisableFlag, { name: "schema_probe" }))
+  end
 end

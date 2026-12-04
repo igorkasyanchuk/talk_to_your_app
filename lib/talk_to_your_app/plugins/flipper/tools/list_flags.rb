@@ -10,6 +10,8 @@ module TalkToYourApp
         class ListFlags < TalkToYourApp::Tool
           name        "flipper.list_flags"
           description "List all configured feature flag names."
+          annotations read_only_hint: true, destructive_hint: false, idempotent_hint: true, open_world_hint: false
+          output_schema properties: { flags: { type: "array", items: { type: "string" } } }, required: %w[flags]
 
           def call(_args, ctx)
             names = ctx.connection { ::Flipper.features.map(&:key) }

@@ -175,4 +175,17 @@ class TalkToYourApp::Plugins::HealthTest < TalkToYourApp::TestCase
     assert response.error?
     assert_match(/expected exactly \[passed, value\]/, response.content.first[:text])
   end
+
+  def test_results_conform_to_the_output_schemas
+    run_check = TalkToYourApp::Plugins::Health::Tools::RunCheck
+    TalkToYourApp.configuration.health_check(:bare) { true }
+    TalkToYourApp.configuration.health_check(:pair) { [false, { lag: 3 }] }
+    TalkToYourApp.configuration.health_check(:raises) { raise "down" }
+
+    %w[bare pair raises].each do |name|
+      assert_conforms_to_output_schema(run_check, run_check.dispatch({ name: name }, plugin_name: :health))
+    end
+    list = TalkToYourApp::Plugins::Health::Tools::ListChecks
+    assert_conforms_to_output_schema(list, list.dispatch({}, plugin_name: :health))
+  end
 end
