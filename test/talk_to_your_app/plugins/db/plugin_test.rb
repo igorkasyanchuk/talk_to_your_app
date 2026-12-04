@@ -38,4 +38,24 @@ class TalkToYourApp::Plugins::Db::PluginTest < TalkToYourApp::TestCase
     end
     assert_nil Plugin.describe_tool(Tables)
   end
+
+  def test_annotate_tool_marks_query_destructive_on_a_writable_connection
+    TalkToYourApp.configure do |c|
+      c.connection :writer, database: "primary", role: :writing
+      c.plugin :db, connection: :writer
+    end
+    annotations = Plugin.annotate_tool(Query)
+    assert_equal false, annotations[:read_only_hint]
+    assert_equal true, annotations[:destructive_hint]
+    assert_nil Plugin.annotate_tool(Tables), "only db.query can write"
+  end
+
+  def test_annotate_tool_returns_nil_for_a_reading_connection
+    TalkToYourApp.configure do |c|
+      c.connection :reader, database: "primary", role: :reading
+      c.plugin :db, connection: :reader
+    end
+    assert_nil Plugin.annotate_tool(Query), "a read-only connection keeps the tool's own annotations"
+    assert_equal true, Query.annotations[:read_only_hint]
+  end
 end

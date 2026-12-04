@@ -127,6 +127,24 @@ module TalkToYourApp
         value == NOT_SET ? @connection : (@connection = value)
       end
 
+      # MCP tool annotations, as snake_case hints (read_only_hint:,
+      # destructive_hint:, idempotent_hint:, open_world_hint:, title:). Hints
+      # left out take the spec's defaults, which clients apply (destructive,
+      # open-world). `annotations nil` clears inherited hints. Validated here so
+      # an unknown key fails at class load, not at server build.
+      def annotations(value = NOT_SET)
+        return @annotations if value == NOT_SET
+
+        MCP::Tool::Annotations.new(**(value || {}))
+        @annotations = value
+      end
+
+      # JSON Schema for the tool's structuredContent. When declared, every
+      # non-error result must conform to it.
+      def output_schema(value = NOT_SET)
+        value == NOT_SET ? @output_schema : (@output_schema = value)
+      end
+
       def argument(arg_name, type, required: false, enum: nil, default: nil, description: nil, redact: false, minimum: nil, maximum: nil)
         arguments[arg_name.to_sym] = {
           type: type.to_s,
@@ -166,15 +184,18 @@ module TalkToYourApp
 
       # Records app-defined tools while collection is active (see above). Fires
       # at any subclass depth. Also copies the class-level DSL state (arguments,
-      # description, connection) down to the subclass so a subclass can reuse a
-      # base tool's shape and only override what differs (the Jobs plugins build
-      # per-adapter tools this way). `name`/`tool_name` is deliberately NOT
-      # copied — every concrete tool must declare its own MCP name.
+      # description, connection, annotations, output_schema) down to the
+      # subclass so a subclass can reuse a base tool's shape and only override
+      # what differs (the Jobs plugins build per-adapter tools this way).
+      # `name`/`tool_name` is deliberately NOT copied — every concrete tool must
+      # declare its own MCP name.
       def inherited(subclass)
         super
         subclass.instance_variable_set(:@arguments, arguments.dup)
         subclass.instance_variable_set(:@description, description) unless description.nil?
         subclass.instance_variable_set(:@connection, connection) unless connection.nil?
+        subclass.instance_variable_set(:@annotations, annotations) unless annotations.nil?
+        subclass.instance_variable_set(:@output_schema, output_schema) unless output_schema.nil?
         TalkToYourApp::Tool.custom_registry << subclass if TalkToYourApp::Tool.collecting_custom_tools
       end
 
@@ -207,8 +228,9 @@ module TalkToYourApp
 
       # Builds the MCP::Tool subclass the server registers. Its class-level
       # `call(**args, server_context:)` bridges to this tool's `#call(args, ctx)`.
-      # plugin_name and log_level are threaded through for the audit logger.
-      def to_mcp_tool(plugin_name: nil, log_level: nil, description: nil)
+      # plugin_name and log_level are threaded through for the audit logger;
+      # description and annotations override the tool's own (see Plugin hooks).
+      def to_mcp_tool(plugin_name: nil, log_level: nil, description: nil, annotations: nil)
         if tool_name.nil? || tool_name.to_s.empty?
           raise TalkToYourApp::ConfigurationError,
             "#{inspect} has no MCP tool name — call `name \"your.tool\"` in the tool class."
@@ -220,6 +242,8 @@ module TalkToYourApp
           name: ttya_tool.tool_name,
           description: resolved_description,
           input_schema: ttya_tool.input_schema_hash,
+          output_schema: ttya_tool.output_schema,
+          annotations: annotations || ttya_tool.annotations,
         ) do |server_context: nil, **args|
           ttya_tool.dispatch(args, plugin_name: plugin_name, log_level: log_level)
         end
@@ -261,8 +285,14 @@ module TalkToYourApp
         when String
           MCP::Tool::Response.new([{ type: "text", text: result }])
         else
-          MCP::Tool::Response.new([{ type: "text", text: result.to_json }])
+          MCP::Tool::Response.new([{ type: "text", text: result.to_json }], structured_content: structured(result))
         end
+      end
+
+      # structuredContent for a result, or nil. Only objects qualify: MCP
+      # 2025-11-25 types structuredContent as an object, so arrays stay text-only.
+      def structured(result)
+        result if result.is_a?(Hash)
       end
     end
 
@@ -279,8 +309,13 @@ module TalkToYourApp
       MCP::Tool::Response.new([{ type: "text", text: string.to_s }])
     end
 
+    # Pretty-printed JSON text, plus the object as structuredContent when it is
+    # a Hash. The text block keeps clients that only read `content` working.
     def json(object)
-      MCP::Tool::Response.new([{ type: "text", text: JSON.pretty_generate(object) }])
+      MCP::Tool::Response.new(
+        [{ type: "text", text: JSON.pretty_generate(object) }],
+        structured_content: self.class.structured(object),
+      )
     end
 
     def error(message)

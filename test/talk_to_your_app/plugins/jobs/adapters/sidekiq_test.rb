@@ -59,4 +59,11 @@ class TalkToYourApp::Plugins::Jobs::Adapters::SidekiqTest < TalkToYourApp::TestC
     assert_includes metrics.keys, :failed
     assert_match(/cumulative/i, metrics[:note])
   end
+
+  def test_tool_results_conform_to_their_output_schemas
+    TalkToYourApp::SidekiqProbeWorker.perform_async(1, 2)
+    TalkToYourApp::Plugins::Jobs.build_tools(:sidekiq).each do |tool|
+      assert_conforms_to_output_schema(tool, tool.new.call(tool.default_arguments, nil))
+    end
+  end
 end

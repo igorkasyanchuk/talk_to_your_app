@@ -15,6 +15,16 @@ module TalkToYourApp
           description "Processed/failed/enqueued counts over a trailing window (seconds)."
           argument    :window, :integer, default: DEFAULT_WINDOW_SECONDS, minimum: 1,
             description: "Trailing window in seconds (default 1800 = 30 minutes)."
+          output_schema({
+            properties: {
+              window_seconds: { type: "integer" },
+              processed: { type: "integer" },
+              failed: { type: "integer" },
+              enqueued: { type: "integer" },
+              note: { type: "string" },
+            },
+            required: %w[window_seconds processed failed enqueued],
+          })
 
           def call(args, _ctx)
             window = args[:window] || DEFAULT_WINDOW_SECONDS

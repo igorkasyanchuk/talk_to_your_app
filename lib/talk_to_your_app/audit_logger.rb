@@ -26,6 +26,7 @@ module TalkToYourApp
       rescue StandardError => e
         outcome = "error"
         error_class = e.class.name
+        report_exception(e, tool_class: tool_class, plugin_name: plugin_name)
         raise
       ensure
         # A logging failure must never replace the tool's result or its
@@ -66,6 +67,27 @@ module TalkToYourApp
       # Same contract as the tool-call path: a logging failure must not turn a
       # 401 into a 500.
       warn("talk_to_your_app: auth failure logging failed: #{e.class}: #{e.message}")
+    end
+
+    # Hands a crashing tool's exception to the Rails error reporter (and from
+    # there to AppSignal, Sentry, …). The SDK hides it from the client and only
+    # passes it to MCP.configuration.exception_reporter, a no-op by default, so
+    # without this the backtrace is lost. A host that configured that reporter
+    # already sees the exception, so it is not reported twice. Tool arguments
+    # are deliberately left out: they may hold SQL or redacted values.
+    def report_exception(error, tool_class:, plugin_name:)
+      return if MCP.configuration.exception_reporter?
+
+      ActiveSupport.error_reporter.report(
+        error,
+        handled: true,
+        severity: :error,
+        source: "talk_to_your_app",
+        context: { tool: tool_class.tool_name, plugin: plugin_name },
+      )
+    rescue StandardError => e
+      # Same contract as emit: reporting must never replace the tool's exception.
+      warn("talk_to_your_app: error reporting failed: #{e.class}: #{e.message}")
     end
 
     def emit(plugin_name:, tool_class:, params:, outcome:, error_class:, duration_ms:, log_level:)

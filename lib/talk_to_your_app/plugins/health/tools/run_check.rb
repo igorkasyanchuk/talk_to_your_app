@@ -21,6 +21,16 @@ module TalkToYourApp
           name        "health.run"
           description "Run a named health check and return pass/fail plus its value."
           argument    :name, :string, required: true, description: "Health check name, from health.list."
+          annotations read_only_hint: true, destructive_hint: false, idempotent_hint: true, open_world_hint: true
+          output_schema({
+            properties: {
+              name: { type: "string" },
+              passed: { type: "boolean" },
+              value: {},
+              error: { type: %w[string null] },
+            },
+            required: %w[name passed value],
+          })
 
           def call(args, _ctx)
             check = TalkToYourApp.configuration.health_checks[args[:name].to_sym]

@@ -13,10 +13,11 @@ module TalkToYourApp
           description "Most recently enqueued jobs (newest first)."
           argument    :limit, :integer, default: 50, minimum: 1, maximum: MAX_LIMIT,
             description: "How many jobs to return (1-500)."
+          output_schema properties: { jobs: { type: "array", items: JOB_SCHEMA } }, required: %w[jobs]
 
           def call(args, _ctx)
             limit = args[:limit].to_i.clamp(1, MAX_LIMIT)
-            json(adapter.recent_jobs(limit: limit))
+            json(jobs: adapter.recent_jobs(limit: limit))
           rescue StandardError => e
             error("Jobs backend unavailable: #{e.class}: #{e.message}")
           end

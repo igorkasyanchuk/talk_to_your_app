@@ -65,4 +65,11 @@ class TalkToYourApp::Plugins::Jobs::Adapters::SolidQueueTest < TalkToYourApp::Te
     assert_includes metrics.keys, :processed
     assert_includes metrics.keys, :failed
   end
+
+  def test_tool_results_conform_to_their_output_schemas
+    TalkToYourApp::SolidQueueProbeJob.perform_later(1, 2)
+    TalkToYourApp::Plugins::Jobs.build_tools(:solid_queue).each do |tool|
+      assert_conforms_to_output_schema(tool, tool.new.call(tool.default_arguments, nil))
+    end
+  end
 end

@@ -200,4 +200,30 @@ class TalkToYourApp::Plugins::Db::QueryTest < TalkToYourApp::TestCase
     error = assert_raises(TalkToYourApp::ConfigurationError) { TalkToYourApp::Railtie.validate_boot! }
     assert_match(/connection:/, error.message)
   end
+
+  def test_every_format_returns_structured_rows_conforming_to_the_output_schema
+    %w[json text html].each do |format|
+      response = run_query("SELECT 1 AS one, NULL AS nothing, now() AS at", format: format)
+      assert_conforms_to_output_schema(Query, response)
+      assert_equal %w[one nothing at], response.structured_content[:columns], format
+    end
+  end
+
+  def test_tables_and_schema_conform_to_their_output_schemas
+    tables = Tables.new.call({}, db_ctx(Tables))
+    assert_conforms_to_output_schema(Tables, tables)
+
+    table = tables.structured_content[:tables].first
+    skip "no tables in the test database" unless table
+    assert_conforms_to_output_schema(Schema, Schema.new.call({ table: table }, db_ctx(Schema)))
+  end
+
+  # JSON has no NaN/Infinity, and the rows always go out as structuredContent.
+  def test_non_finite_floats_are_returned_as_strings_in_every_format
+    %w[json text html].each do |format|
+      response = run_query("SELECT 'NaN'::float8 AS n, 'Infinity'::float8 AS i, 1.5::float8 AS f", format: format)
+      assert_equal [["NaN", "Infinity", 1.5]], response.structured_content[:rows], format
+      JSON.generate(response.to_h) # must not raise
+    end
+  end
 end

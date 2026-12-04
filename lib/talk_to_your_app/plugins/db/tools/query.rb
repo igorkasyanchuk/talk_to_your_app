@@ -23,6 +23,16 @@ module TalkToYourApp
           argument    :sql, :string, required: true, description: "A SQL statement."
           argument    :format, :string, enum: %w[json text html], default: "json",
             description: "Output format for the result rows."
+          annotations read_only_hint: true, destructive_hint: false, idempotent_hint: true, open_world_hint: false
+          output_schema({
+            properties: {
+              columns: { type: "array", items: { type: "string" } },
+              rows: { type: "array", items: { type: "array" } },
+              truncated: { type: "boolean" },
+              max_rows: { type: "integer" },
+            },
+            required: %w[columns rows],
+          })
 
           def call(args, ctx)
             format = args[:format] || "json"
@@ -94,24 +104,33 @@ module TalkToYourApp
             nil
           end
 
+          # The rows always go out as structuredContent (the output schema makes
+          # that a MUST); `format` only picks the rendering of the text block.
           def render(result, format)
             columns = result.columns
             max = TalkToYourApp::Plugins::Db.max_rows # nil means no cap
             truncated = max && result.rows.length > max
             rows = truncated ? result.rows.first(max) : result.rows
+            payload = { columns: columns, rows: rows.map { |row| row.map { |cell| json_safe(cell) } } }
+            payload.merge!(truncated: true, max_rows: max) if truncated
 
-            case format
+            body = case format
             when "html"
               html = Renderers::HtmlTable.render(columns, rows)
-              text(truncated ? "#{html}<p>truncated to #{max} rows</p>" : html)
+              truncated ? "#{html}<p>truncated to #{max} rows</p>" : html
             when "text"
-              body = render_text(columns, rows)
-              text(truncated ? "#{body}\n(truncated to #{max} rows)" : body)
+              table = render_text(columns, rows)
+              truncated ? "#{table}\n(truncated to #{max} rows)" : table
             else
-              payload = { columns: columns, rows: rows }
-              payload.merge!(truncated: true, max_rows: max) if truncated
-              text(JSON.generate(payload))
+              JSON.generate(payload)
             end
+            MCP::Tool::Response.new([{ type: "text", text: body }], structured_content: payload)
+          end
+
+          # JSON has no NaN/Infinity (e.g. a Postgres float8 'NaN'), so those go
+          # out as their string form.
+          def json_safe(cell)
+            cell.is_a?(Float) && !cell.finite? ? cell.to_s : cell
           end
 
           def render_text(columns, rows)

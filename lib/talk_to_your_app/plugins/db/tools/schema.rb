@@ -13,6 +13,17 @@ module TalkToYourApp
           name        "db.schema"
           description "Describe a table: columns, primary key, indexes, and foreign keys."
           argument    :table, :string, required: true, description: "Table name (see db.tables)."
+          annotations read_only_hint: true, destructive_hint: false, idempotent_hint: true, open_world_hint: false
+          output_schema({
+            properties: {
+              table: { type: "string" },
+              primary_key: { type: ["string", "array", "null"] },
+              columns: { type: "array", items: { type: "object", required: %w[name type null default] } },
+              indexes: { type: "array", items: { type: "object", required: %w[name columns unique] } },
+              foreign_keys: { type: "array", items: { type: "object", required: %w[column references_table references_column] } },
+            },
+            required: %w[table primary_key columns indexes foreign_keys],
+          })
 
           def call(args, ctx)
             table = args[:table].to_s

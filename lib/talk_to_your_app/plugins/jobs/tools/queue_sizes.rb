@@ -10,6 +10,7 @@ module TalkToYourApp
         # The concrete MCP name is set per adapter (e.g. "sidekiq.queue_sizes").
         class QueueSizes < Base
           description "Current size of each background-job queue."
+          output_schema additionalProperties: { type: "integer" }
 
           def call(_args, _ctx)
             json(adapter.queue_sizes)

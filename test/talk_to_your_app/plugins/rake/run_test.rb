@@ -120,4 +120,16 @@ class TalkToYourApp::Plugins::Rake::RunTest < TalkToYourApp::TestCase
     assert_equal "echo", invocation.call("echo", [])
     assert_equal "echo[Ada,42]", invocation.call("echo", ["Ada", "42"])
   end
+
+  def test_results_conform_to_the_output_schema
+    enable(["stats"])
+    [
+      Run::Result.new(stdout: "users=2\n", stderr: "", exit_code: 0),
+      Run::Result.new(stdout: "", stderr: "boom\n", exit_code: 1),
+    ].each do |result|
+      Run.stub(:run_task, ->(*) { result }) do
+        assert_conforms_to_output_schema(Run, Run.new.call({ task: "stats" }, nil))
+      end
+    end
+  end
 end

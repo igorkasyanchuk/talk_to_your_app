@@ -63,7 +63,12 @@ module TalkToYourApp
             # (e.g. the DB plugin flags a writable connection). nil -> the tool's
             # own static description is used.
             description = plugin_class.describe_tool(tool_class)
-            tool_class.to_mcp_tool(plugin_name: name, log_level: plugin_class.log_level, description: description)
+            tool_class.to_mcp_tool(
+              plugin_name: name,
+              log_level: plugin_class.log_level,
+              description: description,
+              annotations: plugin_class.annotate_tool(tool_class),
+            )
           end
         end
       end

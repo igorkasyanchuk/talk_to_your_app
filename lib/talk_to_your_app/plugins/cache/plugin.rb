@@ -13,6 +13,8 @@ module TalkToYourApp
       class ClearTool < TalkToYourApp::Tool
         name        "cache.clear"
         description "Clear the Rails cache (Rails.cache.clear) — drops every cached entry."
+        annotations read_only_hint: false, destructive_hint: true, idempotent_hint: true, open_world_hint: false
+        output_schema properties: { cleared: { type: "boolean" }, store: { type: "string" } }, required: %w[cleared store]
 
         def call(_args, _ctx)
           Rails.cache.clear
