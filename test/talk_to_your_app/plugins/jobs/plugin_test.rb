@@ -43,6 +43,11 @@ class TalkToYourApp::Plugins::Jobs::PluginTest < TalkToYourApp::TestCase
     assert_equal 500, result["jobs"].first["limit"], "limit must clamp to the inherited MAX_LIMIT"
   end
 
+  def test_failed_jobs_wraps_the_list_under_jobs
+    result = body_of(tool("failed_jobs").new.call({}, nil))
+    assert_equal ["2"], result["jobs"].map { |j| j["jid"] }
+  end
+
   def test_recent_jobs_defaults_limit_to_50_through_dispatch
     result = body_of(tool("recent_jobs").to_mcp_tool.call(server_context: nil))
     assert_equal 50, result["jobs"].first["limit"]

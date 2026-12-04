@@ -276,6 +276,23 @@ class TalkToYourApp::ToolTest < TalkToYourApp::TestCase
     assert_equal AnnotatedTool.output_schema, sub.output_schema
   end
 
+  def test_annotations_nil_clears_inherited_hints
+    sub = Class.new(AnnotatedTool) { name "annotated.cleared"; annotations nil }
+    assert_nil sub.annotations
+    assert_nil sub.to_mcp_tool.to_h[:annotations]
+  end
+
+  def test_output_schema_conformance_helper_rejects_bad_responses
+    wrong_type = MCP::Tool::Response.new([{ type: "text", text: "x" }], structured_content: { ok: "x" })
+    missing = MCP::Tool::Response.new([{ type: "text", text: "x" }], structured_content: {})
+    unstructured = MCP::Tool::Response.new([{ type: "text", text: "x" }])
+    [wrong_type, missing, unstructured].each do |response|
+      assert_raises(Minitest::Assertion, MCP::Tool::OutputSchema::ValidationError) do
+        assert_conforms_to_output_schema(AnnotatedTool, response)
+      end
+    end
+  end
+
   def test_output_schema_is_emitted
     assert_equal ["ok"], AnnotatedTool.to_mcp_tool.to_h[:outputSchema][:required]
   end

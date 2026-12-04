@@ -21,7 +21,10 @@ breaking changes.
 - **Tool exceptions reach the Rails error reporter.** A tool that raises is
   reported via `Rails.error` (and from there AppSignal, Sentry, …) with the tool
   and plugin name, without the arguments. Skipped when the host set
-  `MCP.configuration.exception_reporter`, which already receives it.
+  `MCP.configuration.exception_reporter`, which already receives it. Exception
+  messages are sent as-is and can include values (a unique-key violation does),
+  so rely on the tracker's scrubbing, or set `MCP.configuration.exception_reporter`
+  to route them yourself.
 - **New `health` plugin.** Exposes operator-registered health checks as MCP tools:
   `health.list` (names of registered checks) and `health.run` (execute one, get
   `{ name, passed, value }`). Register checks in the initializer with

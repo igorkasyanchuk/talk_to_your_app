@@ -168,13 +168,27 @@ class TalkToYourApp::AuditLoggerTest < TalkToYourApp::TestCase
   end
 
   def test_no_report_when_the_host_configured_an_mcp_exception_reporter
+    previous = MCP.configuration.instance_variable_get(:@exception_reporter)
     MCP.configuration.exception_reporter = ->(_e, _ctx) {}
     reports = error_reports do
       assert_raises(ActiveRecord::StatementInvalid) { BoomTool.dispatch({}, plugin_name: :db) }
     end
     assert_empty reports, "the host's MCP reporter already sees this exception via the SDK"
   ensure
-    MCP.configuration.exception_reporter = nil
+    MCP.configuration.exception_reporter = previous
+  end
+
+  def test_failing_error_subscriber_does_not_replace_the_tool_exception
+    subscriber = Object.new
+    subscriber.define_singleton_method(:report) { |*, **| raise "tracker down" }
+    Rails.error.subscribe(subscriber)
+    err = nil
+    _out, err = capture_io do
+      assert_raises(ActiveRecord::StatementInvalid) { BoomTool.dispatch({}, plugin_name: :db) }
+    end
+    assert_match(/tracker down/, err)
+  ensure
+    Rails.error.unsubscribe(subscriber)
   end
 
   def test_tool_error_response_is_not_reported

@@ -22,7 +22,7 @@ module TalkToYourApp
             description: "Percentage rollout (0-100)."
           argument    :percentage_type, :string, enum: %w[actors time],
             description: "Whether percentage applies to actors or time."
-          annotations read_only_hint: false, destructive_hint: false, idempotent_hint: true, open_world_hint: false
+          annotations read_only_hint: false, destructive_hint: true, idempotent_hint: true, open_world_hint: false
           output_schema({
             properties: {
               name: { type: "string" },

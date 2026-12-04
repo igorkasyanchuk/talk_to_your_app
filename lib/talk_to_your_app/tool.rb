@@ -129,12 +129,13 @@ module TalkToYourApp
 
       # MCP tool annotations, as snake_case hints (read_only_hint:,
       # destructive_hint:, idempotent_hint:, open_world_hint:, title:). Hints
-      # left out take the SDK's defaults (destructive, open-world). Validated
-      # here so an unknown key fails at class load, not at server build.
+      # left out take the spec's defaults, which clients apply (destructive,
+      # open-world). `annotations nil` clears inherited hints. Validated here so
+      # an unknown key fails at class load, not at server build.
       def annotations(value = NOT_SET)
         return @annotations if value == NOT_SET
 
-        MCP::Tool::Annotations.new(**value)
+        MCP::Tool::Annotations.new(**(value || {}))
         @annotations = value
       end
 
@@ -185,8 +186,9 @@ module TalkToYourApp
       # at any subclass depth. Also copies the class-level DSL state (arguments,
       # description, connection, annotations, output_schema) down to the
       # subclass so a subclass can reuse a base tool's shape and only override
-      # what differs (the Jobs plugins build per-adapter tools this way). `name`/`tool_name` is deliberately NOT
-      # copied — every concrete tool must declare its own MCP name.
+      # what differs (the Jobs plugins build per-adapter tools this way).
+      # `name`/`tool_name` is deliberately NOT copied — every concrete tool must
+      # declare its own MCP name.
       def inherited(subclass)
         super
         subclass.instance_variable_set(:@arguments, arguments.dup)

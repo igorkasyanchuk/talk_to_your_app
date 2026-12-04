@@ -41,7 +41,7 @@ class FlipperPluginIntegrationTest < TalkToYourApp::TestCase
     tools = JSON.parse(@driver.list_tools.body).dig("result", "tools").to_h { |t| [t["name"], t] }
     assert_equal true, tools["flipper.read_flag"].dig("annotations", "readOnlyHint")
     assert_equal false, tools["flipper.enable_flag"].dig("annotations", "readOnlyHint")
-    assert_equal false, tools["flipper.enable_flag"].dig("annotations", "destructiveHint")
+    assert_equal true, tools["flipper.enable_flag"].dig("annotations", "destructiveHint")
     assert_equal true, tools["flipper.disable_flag"].dig("annotations", "destructiveHint")
     assert tools["flipper.read_flag"]["outputSchema"], "read_flag declares an output schema"
 
