@@ -23,10 +23,15 @@ module TalkToYourApp
           description: config.server_description,
           instructions: config.instructions,
           tools: collect_tools,
+          # Advertise only what is mounted. The SDK default also announces
+          # prompts, resources, logging and `listChanged`, none of which this
+          # gem serves or emits.
+          capabilities: { tools: {} },
         )
         transport = MCP::Server::Transports::StreamableHTTPTransport.new(
           server,
           stateless: config.stateless,
+          serve_subscriptions_listen: config.serve_subscriptions_listen,
           enable_json_response: true,
           allowed_hosts: config.allowed_hosts,
           allowed_origins: config.allowed_origins,

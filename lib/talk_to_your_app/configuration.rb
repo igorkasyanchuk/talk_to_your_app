@@ -75,6 +75,14 @@ module TalkToYourApp
     # bundled read-only tools use. Default false.
     attr_accessor :stateless
 
+    # When true, the transport serves `subscriptions/listen` (MCP 2026-07-28):
+    # a long-lived SSE stream for server-initiated notifications. This gem's
+    # tool list is fixed at boot and it never sends notifications, so the
+    # stream only holds a connection open; behind a proxy with a write timeout
+    # it is cut and the client reconnects in a loop. When false, the request is
+    # refused as method-not-found (404, -32601). Default false.
+    attr_accessor :serve_subscriptions_listen
+
     def initialize
       @enabled = true
       @mount_at = "/mcp"
@@ -92,6 +100,7 @@ module TalkToYourApp
       @allowed_origins = []
       @allowed_hosts = []
       @stateless = false
+      @serve_subscriptions_listen = false
       @basic_auth = nil
       @log_level = :info
       @authorizer = nil

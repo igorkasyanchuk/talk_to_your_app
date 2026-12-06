@@ -6,6 +6,22 @@ breaking changes.
 
 ## [Unreleased]
 
+### Changed
+- **`subscriptions/listen` is no longer served by default.** New option
+  `config.serve_subscriptions_listen` (default `false`) is passed to the SDK
+  transport. MCP 2026-07-28 clients open a long-lived SSE stream on this
+  method, but this gem's tool list is fixed at boot and it sends no
+  notifications, so the stream only held a connection open. Behind a proxy
+  with a write timeout (e.g. Thruster's 30 s default) the stream was cut and
+  the client reconnected about twice a minute. The request is now refused with
+  `404` / `-32601`; set the option to `true` to serve it again. This reverses
+  the 0.2.0 note that the SDK default of `true` is correct for this gem.
+- **The server advertises only the `tools` capability.** The SDK default also
+  announced `prompts`, `resources`, `logging` and `listChanged`, none of which
+  the gem serves or emits. `initialize` and `server/discover` now return
+  `{ tools: {} }`, so `prompts/list`, `resources/list` and `logging/setLevel`
+  are refused as method-not-found instead of answering with empty results.
+
 ### Added
 - **New `health` plugin.** Exposes operator-registered health checks as MCP tools:
   `health.list` (names of registered checks) and `health.run` (execute one, get
