@@ -80,8 +80,4 @@ class TalkToYourApp::ConfigurationTest < TalkToYourApp::TestCase
     TalkToYourApp.configure { |c| c.stateless = true }
     assert TalkToYourApp.configuration.stateless
   end
-
-  def test_serve_subscriptions_listen_defaults_to_false
-    refute TalkToYourApp.configuration.serve_subscriptions_listen
-  end
 end

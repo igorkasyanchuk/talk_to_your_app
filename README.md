@@ -121,7 +121,6 @@ Every option lives inside `TalkToYourApp.configure`:
 | `config.allowed_origins` | Cross-origin browser `Origin` values to allow (DNS-rebinding protection, enforced by the MCP SDK transport). Requests without an `Origin` header (non-browser clients) and same-origin requests always pass; matching is case-insensitive. |
 | `config.allowed_hosts` | Extra `Host` header values accepted by the transport (DNS-rebinding protection), beyond the always-allowed loopback defaults (`127.0.0.1`, `::1`, `localhost`). A non-loopback deployment **must** list its host here or every request is rejected with "Forbidden: Invalid Host header". Each entry matches a bare host (any port) or full `host:port`. The generated initializer defaults this to `TalkToYourApp.rails_hosts` (your app's own `config.hosts`, literal strings only — add wildcard/regexp hosts explicitly). |
 | `config.stateless` | Run the Streamable HTTP transport stateless — every request is self-contained, so any worker or replica can serve it. **Set to `true` whenever the app runs more than one Puma/Unicorn worker or replica** (i.e. most production deployments): with the default stateful mode, a follow-up request can land on a process that never saw `initialize` and fail with **"Session not found"**. Stateless mode does not support SSE streaming or server-initiated notifications. Default `false`. |
-| `config.serve_subscriptions_listen` | Serve `subscriptions/listen` (MCP 2026-07-28), a long-lived SSE stream for server-initiated notifications. This gem's tool list is fixed at boot and it sends no notifications, so the stream would only hold a connection open. When `false`, the request is refused with `404` / `-32601` and clients carry on without it. Default `false`. |
 | `config.connection :name, database:, role:, replica:, statement_timeout:` | Declares a named connection. `role:` defaults to `:reading`; pass `:writing` for a writer. |
 | `config.plugin :name, connection: :conn, **opts` | Enables a plugin (off by default). **Every plugin must declare `connection:`** — a declared connection name, or `connection: false` to opt out (e.g. `:sidekiq`, `:rake`, `:custom_tools` that don't read a wired SQL connection). |
 | `config.logger` | Audit logger. Defaults to `Rails.logger`. Swappable to any Logger-compatible object. |
@@ -553,8 +552,6 @@ Entries match a bare host (any port) or a full `host:port`. Wildcard and regexp 
 ```ruby
 config.stateless = true   # required for multi-worker/multi-replica deployments
 ```
-
-**Clients keep reconnecting behind a proxy.** A 2026-07-28 client keeps a `subscriptions/listen` stream open when the server serves it, and a proxy with a write timeout (e.g. Thruster's 30 s default) cuts it, so the client reconnects in a loop. Leave `config.serve_subscriptions_listen` at its default `false`.
 
 **Boot fails with a `ConfigurationError`.** That's the fail-closed contract working: the message names exactly what's missing (auth not configured, a plugin without `connection:`, a connection naming a missing `database.yml` key). Fix the named thing; nothing fails silently at request time.
 

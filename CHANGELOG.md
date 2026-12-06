@@ -6,24 +6,6 @@ breaking changes.
 
 ## [Unreleased]
 
-### Changed
-- **`subscriptions/listen` is no longer served by default.** New option
-  `config.serve_subscriptions_listen` (default `false`) is passed to the SDK
-  transport. MCP 2026-07-28 clients open a long-lived SSE stream on this
-  method, but this gem's tool list is fixed at boot and it sends no
-  notifications, so the stream only held a connection open. Behind a proxy
-  with a write timeout (e.g. Thruster's 30 s default) the stream was cut and
-  the client reconnected about twice a minute. The request is now refused with
-  `404` / `-32601`; set the option to `true` to serve it again. This reverses
-  the 0.2.0 note that the SDK default of `true` is correct for this gem.
-- **The server advertises only the `tools` capability.** The SDK default also
-  announced `prompts`, `resources`, `logging` and `listChanged`, none of which
-  the gem serves or emits. `initialize` and `server/discover` now return
-  `{ tools: {} }`, so `prompts/list`, `resources/list` and `logging/setLevel`
-  are refused instead of answering with empty results: with mcp >= 1.8.1 as
-  method-not-found (`-32601`), with mcp 1.4.0 to 1.8.0 as internal error
-  (`-32603`).
-
 ### Added
 - **New `health` plugin.** Exposes operator-registered health checks as MCP tools:
   `health.list` (names of registered checks) and `health.run` (execute one, get
@@ -35,6 +17,14 @@ breaking changes.
   or alerting in v1 — see `docs/brainstorms/talk-to-your-app-gem-v1-requirements.md`
   (R20-R22), which specified this plugin as part of the original v1 scope but
   was not yet implemented.
+
+### Changed
+- **`subscriptions/listen` is no longer served.** The gem sends no
+  notifications, so the long-lived SSE stream that MCP 2026-07-28 clients open
+  on this method stayed idle until a proxy's write timeout (e.g. Thruster's
+  30 s) cut it, and the client reconnected in a loop. The method now answers
+  `404` / `-32601`, and `server/discover` no longer advertises `listChanged`.
+  This reverses the 0.2.0 note below.
 
 ## [0.2.0] - 2026-09-02
 
