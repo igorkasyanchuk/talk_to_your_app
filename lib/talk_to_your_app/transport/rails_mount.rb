@@ -27,6 +27,9 @@ module TalkToYourApp
         transport = MCP::Server::Transports::StreamableHTTPTransport.new(
           server,
           stateless: config.stateless,
+          # The gem sends no notifications, so a `subscriptions/listen` stream
+          # would only hold a connection open until a proxy cuts it.
+          serve_subscriptions_listen: false,
           enable_json_response: true,
           allowed_hosts: config.allowed_hosts,
           allowed_origins: config.allowed_origins,
