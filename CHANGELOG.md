@@ -20,7 +20,9 @@ breaking changes.
   announced `prompts`, `resources`, `logging` and `listChanged`, none of which
   the gem serves or emits. `initialize` and `server/discover` now return
   `{ tools: {} }`, so `prompts/list`, `resources/list` and `logging/setLevel`
-  are refused as method-not-found instead of answering with empty results.
+  are refused instead of answering with empty results: with mcp >= 1.8.1 as
+  method-not-found (`-32601`), with mcp 1.4.0 to 1.8.0 as internal error
+  (`-32603`).
 
 ### Added
 - **New `health` plugin.** Exposes operator-registered health checks as MCP tools:
