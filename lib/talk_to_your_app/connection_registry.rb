@@ -104,7 +104,11 @@ module TalkToYourApp
       remove_const(const_name) if const_defined?(const_name, false)
       klass = Class.new(ActiveRecord::Base) { self.abstract_class = true }
       const_set(const_name, klass)
-      klass.connects_to(database: { spec.role => spec.database })
+      # Also register the same database under the writing role: Rails'
+      # transactional test fixtures copy each class's :writing pool over its
+      # other roles and raise when there is none. `with` only ever connects under
+      # spec.role, so for a :reading spec this pool is never checked out.
+      klass.connects_to(database: { ActiveRecord.writing_role => spec.database, spec.role => spec.database })
       klass
     end
 
