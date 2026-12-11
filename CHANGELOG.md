@@ -6,6 +6,15 @@ breaking changes.
 
 ## [Unreleased]
 
+### Fixed
+- **Tools work after a `db.*` call inside Rails transactional tests.** A
+  `role: :reading` connection had no `:writing` pool, so once a `db.*` tool had
+  run, the next pool Rails established mid-test (e.g. for `flipper.*`) raised
+  "The `pool_config` for the :reading role and :default shard was `nil`". The
+  connection now also registers its database under the writing role, which the
+  gem never connects through. Only test suites using transactional fixtures
+  were affected.
+
 ### Added
 - **New `health` plugin.** Exposes operator-registered health checks as MCP tools:
   `health.list` (names of registered checks) and `health.run` (execute one, get

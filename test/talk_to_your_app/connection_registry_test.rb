@@ -168,4 +168,21 @@ class TalkToYourApp::ConnectionRegistryTest < TalkToYourApp::TestCase
     refute leased,
       "with must check the leased connection back into the pool when the block ends"
   end
+
+  # A :reading spec's pool class also carries a :writing pool (for Rails'
+  # transactional fixtures), but `with` must never connect through it.
+  def test_reading_spec_never_connects_through_its_writing_pool
+    TalkToYourApp.configure { |c| c.connection :ro, database: "primary", role: :reading }
+    klass = Registry.connection_class_for(Registry.fetch(:ro))
+    writing_pool = klass.connected_to(role: :writing) { klass.connection_pool }
+    reading_pool = klass.connected_to(role: :reading) { klass.connection_pool }
+    refute_same writing_pool, reading_pool
+    # Pools outlive reset! (Rails keys them by class name), so start from none.
+    [writing_pool, reading_pool].each(&:disconnect!)
+
+    Registry.with(:ro) { |conn| conn.select_value("SELECT 1") }
+
+    assert reading_pool.connected?, "with should have connected through the :reading pool"
+    refute writing_pool.connected?, "with must not open a connection on the :writing pool"
+  end
 end
